@@ -1,5 +1,6 @@
 /** @type {import('tailwindcss').Config} */
 export default {
+  darkMode: 'class',
   content: [
     "./index.html",
     "./src/**/*.{js,ts,jsx,tsx}",
@@ -8,8 +9,8 @@ export default {
     extend: {
       colors: {
         studio: {
-          bg: "#060911",
-          card: "rgba(13, 19, 33, 0.75)",
+          bg: "#0b0e14",
+          card: "#121722",
         }
       }
     },

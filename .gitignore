@@ -1,1 +1,23 @@
-venv
+# Python & Virtual Environments
+venv/
+backend/venv/
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Environment Secrets (NEVER commit API keys or DB passwords)
+.env
+backend/.env
+frontend/.env
+*.env.local
+
+# Node / Frontend Build Artifacts
+frontend/node_modules/
+frontend/dist/
+
+# Generated Runtime Audio, Stems & Vector DB Cache
+backend/output/*.wav
+backend/output/*.mid
+backend/output/*.json
+backend/chroma_db/
+!backend/output/.gitkeep

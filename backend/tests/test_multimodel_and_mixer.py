@@ -57,10 +57,10 @@ class TestMultiModelAndMixer(unittest.TestCase):
         notes, meta = self.detector.detect_notes_multimodel(self.audio, sr=self.sr, mode="ensemble")
         self.assertGreaterEqual(len(notes), 2)
         self.assertEqual(meta["mode"], "ensemble")
-        self.assertEqual(len(meta["models_used"]), 3)
+        self.assertGreaterEqual(len(meta["models_used"]), 3)
         self.assertGreater(meta["agreement_score"], 0.5)
 
-        for single_mode in ("pyin", "yin", "cqt"):
+        for single_mode in ("basic_pitch", "pyin", "yin", "cqt"):
             m_notes, m_meta = self.detector.detect_notes_multimodel(self.audio, sr=self.sr, mode=single_mode)
             self.assertGreater(len(m_notes), 0)
             self.assertEqual(m_meta["mode"], single_mode)

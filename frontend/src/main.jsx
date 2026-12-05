@@ -1,6 +1,7 @@
 import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ClerkProvider } from '@clerk/clerk-react';
+import { ThemeProvider } from './context/ThemeContext';
 import './index.css';
 import App from './App.jsx';
 
@@ -25,10 +26,10 @@ function RootApp() {
 
   if (configError) {
     return (
-      <div className="min-h-screen bg-[#060911] text-slate-200 flex items-center justify-center p-6">
-        <div className="max-w-md w-full p-6 rounded-2xl bg-slate-900 border border-rose-500/30 text-center space-y-2">
-          <p className="text-rose-400 font-bold">Authentication Configuration Error</p>
-          <p className="text-xs text-slate-400">{configError}</p>
+      <div className="min-h-screen bg-slate-50 dark:bg-[#0b0e14] text-slate-900 dark:text-slate-200 flex items-center justify-center p-6">
+        <div className="max-w-md w-full p-6 rounded-2xl bg-white dark:bg-[#121722] border border-rose-300 dark:border-rose-500/30 text-center space-y-2 shadow-lg">
+          <p className="text-rose-600 dark:text-rose-400 font-bold">Authentication Configuration Error</p>
+          <p className="text-xs text-slate-600 dark:text-slate-400">{configError}</p>
         </div>
       </div>
     );
@@ -36,16 +37,18 @@ function RootApp() {
 
   if (!publishableKey) {
     return (
-      <div className="min-h-screen bg-[#060911] text-slate-300 flex items-center justify-center">
-        <div className="w-8 h-8 rounded-full border-2 border-cyan-400 border-t-transparent animate-spin" />
+      <div className="min-h-screen bg-slate-50 dark:bg-[#0b0e14] flex items-center justify-center">
+        <div className="w-8 h-8 rounded-full border-2 border-sky-600 dark:border-cyan-400 border-t-transparent animate-spin" />
       </div>
     );
   }
 
   return (
-    <ClerkProvider publishableKey={publishableKey} afterSignOutUrl="/">
-      <App />
-    </ClerkProvider>
+    <ThemeProvider>
+      <ClerkProvider publishableKey={publishableKey} afterSignOutUrl="/">
+        <App />
+      </ClerkProvider>
+    </ThemeProvider>
   );
 }
 

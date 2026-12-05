@@ -4,6 +4,7 @@ import { History, Music } from 'lucide-react';
 import Navbar from './components/Navbar';
 import AuthPage from './components/AuthPage';
 import AdminDashboard from './components/AdminDashboard';
+import ReportView from './components/ReportView';
 import AudioRecorder from './components/AudioRecorder';
 import InstrumentSelector from './components/InstrumentSelector';
 import PianoRollVisualizer from './components/PianoRollVisualizer';
@@ -20,10 +21,10 @@ export default function App() {
   const [userProfile, setUserProfile] = useState(null);
   const [authSyncing, setAuthSyncing] = useState(false);
   const [authError, setAuthError] = useState(null);
-  const [activeView, setActiveView] = useState('studio'); // 'studio' | 'admin'
+  const [activeView, setActiveView] = useState('studio');
   const [myHistory, setMyHistory] = useState([]);
 
-  // Studio Input States (unchanged internal pipeline controls)
+  // Studio Input States
   const [audioFile, setAudioFile] = useState(null);
   const [audioUrl, setAudioUrl] = useState(null);
 
@@ -55,7 +56,6 @@ export default function App() {
     }
   }, [getToken]);
 
-  // Sync Clerk user with MongoDB & resolve RBAC role on sign-in
   useEffect(() => {
     if (!isLoaded) return;
     if (!isSignedIn) {
@@ -193,26 +193,23 @@ export default function App() {
     }
   };
 
-  // 1. Loading Clerk SDK
   if (!isLoaded || (isSignedIn && authSyncing && !userProfile)) {
     return (
-      <div className="min-h-screen bg-[#060911] bg-studio-ambient text-slate-200 flex flex-col items-center justify-center space-y-4">
-        <div className="w-10 h-10 rounded-full border-2 border-cyan-400 border-t-transparent animate-spin" />
-        <p className="text-xs font-semibold text-slate-400 tracking-wide">Loading Hum2Tune Studio...</p>
+      <div className="min-h-screen bg-[#eef2f6] dark:bg-[#0b0e14] bg-studio-ambient text-slate-700 dark:text-slate-300 flex flex-col items-center justify-center space-y-4">
+        <div className="w-10 h-10 rounded-full border-2 border-sky-600 dark:border-cyan-400 border-t-transparent animate-spin" />
+        <p className="text-xs font-semibold tracking-wide">Loading Hum2Tune Studio...</p>
       </div>
     );
   }
 
-  // 2. Unauthenticated -> Dedicated Branded Auth Landing Page
   if (!isSignedIn) {
     return <AuthPage />;
   }
 
   const isAdmin = userProfile?.role === 'admin' || userProfile?.role === 'master_admin';
 
-  // 3. Authenticated Workspace (Studio + Admin Console for Admins/Master Admin)
   return (
-    <div className="min-h-screen bg-[#060911] bg-studio-ambient text-slate-100 flex flex-col">
+    <div className="min-h-screen bg-[#eef2f6] dark:bg-[#0b0e14] bg-studio-ambient text-slate-900 dark:text-slate-100 flex flex-col transition-colors">
       <Navbar
         userProfile={userProfile}
         activeView={activeView}
@@ -224,38 +221,40 @@ export default function App() {
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
         {authError && (
-          <div className="max-w-3xl mx-auto p-4 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-300 text-sm font-medium">
+          <div className="max-w-3xl mx-auto p-4 rounded-xl bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/20 text-rose-700 dark:text-rose-300 text-sm font-medium">
             ⚠️ {authError}
           </div>
         )}
 
         {activeView === 'admin' && isAdmin ? (
           <AdminDashboard currentUser={userProfile} />
+        ) : activeView === 'report' ? (
+          <ReportView activeSessionId={resultData?.session_id} recentHistory={myHistory} />
         ) : (
           <>
-            {/* Hero Welcome Banner */}
+            {/* Hero Header */}
             <div className="text-center max-w-3xl mx-auto space-y-2">
-              <h1 className="text-3xl sm:text-4xl font-extrabold text-white tracking-tight">
+              <h1 className="text-3xl sm:text-4xl font-extrabold text-slate-900 dark:text-white tracking-tight">
                 Multi-Model Humming to{' '}
-                <span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 via-emerald-400 to-amber-300">
+                <span className="text-sky-600 dark:text-cyan-400">
                   Mixed Multi-Track Music
                 </span>
               </h1>
-              <p className="text-sm text-slate-400">
-                Ensemble Pitch Extraction (pYIN + YIN + CQT), Key-Transposed RAG Harmony, Broken Chords, Bass & Drum Mixing Studio
+              <p className="text-sm text-slate-600 dark:text-slate-400">
+                Spotify Basic Pitch Neural CNN + pYIN + YIN + CQT Ensemble, Key-Transposed RAG Harmony & Live Stem Mixer
               </p>
             </div>
 
             {errorMsg && (
-              <div className="max-w-3xl mx-auto p-4 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-400 text-sm font-medium flex items-center justify-between">
+              <div className="max-w-3xl mx-auto p-4 rounded-xl bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/20 text-rose-700 dark:text-rose-400 text-sm font-medium flex items-center justify-between">
                 <span>⚠️ {errorMsg}</span>
-                <button onClick={() => setErrorMsg(null)} className="text-rose-400 hover:text-white font-bold cursor-pointer">×</button>
+                <button onClick={() => setErrorMsg(null)} className="font-bold cursor-pointer">×</button>
               </div>
             )}
 
             {/* Core Input & Control Grid */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              <AudioRecorder onAudioReady={handleAudioReady} audioFile={audioFile} />
+              <AudioRecorder onAudioReady={handleAudioReady} />
 
               <InstrumentSelector
                 selectedInstrument={selectedInstrument}
@@ -307,10 +306,10 @@ export default function App() {
 
             {/* Personal Recent Generations History */}
             {myHistory.length > 0 && (
-              <div className="glass-panel rounded-2xl p-6 border border-white/10">
+              <div className="glass-panel rounded-2xl p-6">
                 <div className="flex items-center justify-between mb-4">
-                  <h3 className="text-sm font-bold text-white flex items-center space-x-2">
-                    <History className="w-4 h-4 text-cyan-400" />
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center space-x-2">
+                    <History className="w-4 h-4 text-sky-600 dark:text-cyan-400" />
                     <span>Your Recent Studio Tracks ({myHistory.length})</span>
                   </h3>
                 </div>
@@ -318,33 +317,33 @@ export default function App() {
                   {myHistory.slice(0, 6).map((item) => (
                     <div
                       key={item.session_id}
-                      className="p-4 rounded-xl bg-slate-950/80 border border-slate-800 space-y-2.5"
+                      className="p-4 rounded-xl studio-inset space-y-2.5"
                     >
                       <div className="flex items-start space-x-3">
-                        <div className="p-2 rounded-lg bg-cyan-500/10 text-cyan-400">
+                        <div className="p-2 rounded-lg bg-sky-100 text-sky-600 dark:bg-cyan-500/10 dark:text-cyan-400">
                           <Music className="w-4 h-4" />
                         </div>
                         <div className="min-w-0 flex-1">
-                          <p className="text-xs font-bold text-white truncate">
+                          <p className="text-xs font-bold text-slate-900 dark:text-white truncate">
                             {item.instrument} • {item.key_name}
                           </p>
-                          <p className="text-[11px] text-slate-400 truncate">
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
                             {item.emotion_mood} • {item.drum_style}
                           </p>
-                          <p className="text-[10px] text-slate-500 mt-0.5 font-mono">
+                          <p className="text-[10px] text-slate-400 dark:text-slate-500 mt-0.5 font-mono">
                             {item.num_notes} notes • {new Date(item.created_at).toLocaleDateString()}
                           </p>
                         </div>
                       </div>
                       {item.audio_url && (
-                        <audio controls src={item.audio_url} className="w-full h-8 rounded-lg bg-slate-900" />
+                        <audio controls src={item.audio_url} className="w-full h-8 rounded-lg" />
                       )}
                       <div className="flex items-center gap-2 pt-0.5">
                         {item.audio_url && (
                           <a
                             href={item.audio_url}
                             download={`tune_${item.session_id}.wav`}
-                            className="px-2.5 py-1 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/30 text-[11px] font-bold"
+                            className="px-2.5 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 dark:bg-cyan-500/15 dark:hover:bg-cyan-500/25 dark:text-cyan-300 dark:border-cyan-500/30 text-[11px] font-bold"
                           >
                             Download WAV
                           </a>
@@ -353,7 +352,7 @@ export default function App() {
                           <a
                             href={item.multitrack_midi_url || item.midi_url}
                             download={`tune_${item.session_id}.mid`}
-                            className="px-2.5 py-1 rounded-lg bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-300 border border-indigo-500/30 text-[11px] font-bold"
+                            className="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 dark:bg-indigo-500/15 dark:hover:bg-indigo-500/25 dark:text-indigo-300 dark:border-indigo-500/30 text-[11px] font-bold"
                           >
                             Download MIDI
                           </a>
@@ -368,8 +367,8 @@ export default function App() {
         )}
       </main>
 
-      <footer className="border-t border-white/5 bg-slate-950/80 py-6 text-center text-xs text-slate-500">
-        <p>Hum2Tune Studio © 2026 | Multi-Model Pitch AI (pYIN + YIN + CQT), Key-Transposed ChromaDB RAG, Studio Stem Mixer & Clerk RBAC</p>
+      <footer className="border-t border-slate-200 dark:border-white/5 bg-white/70 dark:bg-[#0d111a]/80 py-6 text-center text-xs text-slate-500">
+        <p>Hum2Tune Studio © 2026 | Spotify Basic Pitch Neural CNN + 4-Model Ensemble, ChromaDB RAG, Studio Stem Mixer & Clerk RBAC</p>
       </footer>
     </div>
   );

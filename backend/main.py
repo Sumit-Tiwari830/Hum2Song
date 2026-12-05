@@ -12,6 +12,7 @@ Multi-Model & Multi-Track Mixing System:
 
 import json
 import os
+import time
 import uuid
 from contextlib import asynccontextmanager
 import numpy as np
@@ -752,13 +753,191 @@ async def remix_session(
 
 @app.get("/api/download/{filename}")
 def download_file(filename: str):
-    """Download synthesized WAV audio or MIDI file."""
-    file_path = os.path.join(OUTPUT_DIR, filename)
+    """Download synthesized WAV audio or MIDI file with path-traversal protection."""
+    safe_name = os.path.basename(filename)
+    if not safe_name or safe_name != filename:
+        raise HTTPException(status_code=400, detail="Invalid filename")
+
+    output_root = os.path.abspath(OUTPUT_DIR)
+    file_path = os.path.abspath(os.path.join(output_root, safe_name))
+    if not file_path.startswith(output_root + os.sep):
+        raise HTTPException(status_code=400, detail="Invalid file path")
+
     if not os.path.exists(file_path):
         raise HTTPException(status_code=404, detail="File not found")
 
-    media_type = "audio/wav" if filename.endswith(".wav") else "audio/midi"
-    return FileResponse(file_path, media_type=media_type, filename=filename)
+    media_type = "audio/wav" if safe_name.endswith(".wav") else "audio/midi"
+    return FileResponse(file_path, media_type=media_type, filename=safe_name)
+
+
+REPORT_DIR = os.path.join(BASE_DIR, "evaluation_report")
+ALLOWED_CHARTS = {"accuracy_comparison.png", "latency_comparison.png"}
+
+
+@app.post("/api/report/compare-session/{session_id}")
+async def compare_models_on_session(
+    session_id: str,
+    request: Request,
+    current_user: dict = Depends(get_current_user)
+):
+    """
+    On-demand live comparison across all pitch models (Basic Pitch CNN, pYIN, YIN, CQT,
+    4-Model Ensemble, and Ensemble + ScaleSnapper) on an existing recorded/uploaded session.
+    """
+    safe_sid = os.path.basename(session_id)
+    vocal_path = os.path.join(OUTPUT_DIR, f"stem_{safe_sid}_vocal.wav")
+    if not os.path.exists(vocal_path):
+        raise HTTPException(status_code=404, detail="Session vocal stem not found. Please generate a track first.")
+
+    audio, sr = sf.read(vocal_path)
+    if audio.ndim > 1:
+        audio = np.mean(audio, axis=1)
+    audio = audio.astype(np.float32)
+    audio_dur = max(0.1, len(audio) / float(sr))
+
+    pipelines = [
+        ("Basic Pitch (Neural CNN)", "basic_pitch", False),
+        ("pYIN (Probabilistic)", "pyin", False),
+        ("YIN (Autocorrelation)", "yin", False),
+        ("CQT (IJCAI 2023)", "cqt", False),
+        ("4-Model Ensemble", "ensemble", False),
+        ("4-Model Ensemble + ScaleSnapper", "ensemble", True),
+    ]
+
+    rows = []
+    ensemble_agreement = 0.0
+    detected_key_name = "C Major"
+
+    for label, mode, apply_snap in pipelines:
+        t0 = time.perf_counter()
+        raw_notes, meta = pitch_detector.detect_notes_multimodel(audio, sr=sr, mode=mode)
+        corrections = 0
+        final_notes = raw_notes
+
+        if apply_snap and raw_notes:
+            key_est = ScaleSnapper.estimate_key(raw_notes)
+            detected_key_name = key_est.key_name
+            snapped = ScaleSnapper.snap_notes(raw_notes, root_name=key_est.root_note, scale_type=key_est.scale_type)
+            corrections = sum(1 for r, s in zip(raw_notes, snapped) if r.pitch_midi != s.pitch_midi)
+            final_notes = snapped
+
+        latency_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+        if mode == "ensemble" and not apply_snap:
+            ensemble_agreement = round(float(meta.get("agreement_score", 0.0)) * 100.0, 1)
+
+        pitches = [n.pitch_name for n in final_notes]
+        pitch_range = f"{min(final_notes, key=lambda n: n.pitch_midi).pitch_name}–{max(final_notes, key=lambda n: n.pitch_midi).pitch_name}" if final_notes else "—"
+        rows.append({
+            "pipeline": label,
+            "mode": mode,
+            "notes_detected": len(final_notes),
+            "latency_ms": latency_ms,
+            "rtf": round((latency_ms / 1000.0) / audio_dur, 4),
+            "pitch_range": pitch_range,
+            "scale_corrections": corrections,
+            "preview_notes": pitches[:8]
+        })
+
+    try:
+        get_db().log_activity(
+            action="GENERATE_REPORT",
+            actor_email=current_user["email"],
+            actor_role=current_user["role"],
+            target=safe_sid,
+            details={"audio_duration_sec": round(audio_dur, 2), "agreement_pct": ensemble_agreement},
+            status="SUCCESS",
+            ip_address=request.client.host if request.client else ""
+        )
+    except Exception:
+        pass
+
+    return {
+        "session_id": safe_sid,
+        "audio_duration_sec": round(audio_dur, 2),
+        "detected_key": detected_key_name,
+        "ensemble_agreement_pct": ensemble_agreement,
+        "comparisons": rows
+    }
+
+
+@app.get("/api/report/benchmark")
+async def get_benchmark_report(current_user: dict = Depends(get_current_user)):
+    """Return existing ground-truth benchmark results without re-running unless requested."""
+    json_path = os.path.join(REPORT_DIR, "benchmark_results.json")
+    md_path = os.path.join(REPORT_DIR, "EVALUATION_REPORT.md")
+
+    if not os.path.exists(json_path):
+        return {
+            "available": False,
+            "dataset": None,
+            "summary": [],
+            "charts": {}
+        }
+
+    with open(json_path, "r") as f:
+        data = json.load(f)
+
+    md_text = ""
+    if os.path.exists(md_path):
+        with open(md_path, "r") as f:
+            md_text = f.read()
+
+    return {
+        "available": True,
+        "dataset": data.get("dataset"),
+        "summary": data.get("summary", []),
+        "markdown": md_text,
+        "charts": {
+            "accuracy": "/api/report/chart/accuracy_comparison.png",
+            "latency": "/api/report/chart/latency_comparison.png"
+        }
+    }
+
+
+@app.post("/api/report/benchmark/run")
+async def run_benchmark_report(
+    request: Request,
+    current_user: dict = Depends(get_current_user)
+):
+    """On-demand execution of evaluate_models.py benchmark when user clicks Run Report."""
+    from evaluate_models import run_benchmark
+    run_benchmark(dataset_dir=None, output_dir=REPORT_DIR)
+
+    try:
+        get_db().log_activity(
+            action="RUN_BENCHMARK",
+            actor_email=current_user["email"],
+            actor_role=current_user["role"],
+            target="ground_truth_suite",
+            details={"output_dir": "evaluation_report"},
+            status="SUCCESS",
+            ip_address=request.client.host if request.client else ""
+        )
+    except Exception:
+        pass
+
+    return await get_benchmark_report(current_user=current_user)
+
+
+@app.get("/api/report/chart/{chart_name}")
+def get_benchmark_chart(chart_name: str):
+    """Serve generated PNG evaluation chart securely."""
+    safe_chart = os.path.basename(chart_name)
+    if safe_chart not in ALLOWED_CHARTS:
+        raise HTTPException(status_code=404, detail="Chart not found")
+    chart_path = os.path.join(REPORT_DIR, safe_chart)
+    if not os.path.exists(chart_path):
+        raise HTTPException(status_code=404, detail="Chart has not been generated yet")
+    return FileResponse(chart_path, media_type="image/png", filename=safe_chart)
+
+
+@app.get("/api/report/download")
+def download_benchmark_report():
+    """Download the generated Markdown evaluation report."""
+    md_path = os.path.join(REPORT_DIR, "EVALUATION_REPORT.md")
+    if not os.path.exists(md_path):
+        raise HTTPException(status_code=404, detail="Report not generated yet")
+    return FileResponse(md_path, media_type="text/markdown", filename="Hum2Tune_Evaluation_Report.md")
 
 
 if os.path.exists(FRONTEND_DIST):
