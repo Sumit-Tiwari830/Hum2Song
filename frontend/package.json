@@ -10,6 +10,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@clerk/clerk-react": "^5.61.12",
     "caniuse-lite": "^1.0.30001810",
     "canvas-confetti": "^1.9.4",
     "lucide-react": "^1.44.0",

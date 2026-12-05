@@ -1,5 +1,5 @@
 import React from 'react';
-import { Sparkles, Database, Music2, ShieldCheck } from 'lucide-react';
+import { Disc3, Database, Music2, ShieldCheck } from 'lucide-react';
 
 export default function RagHarmonyCard({ ragData }) {
   if (!ragData || !ragData.genre || ragData.genre === 'N/A') return null;
@@ -24,7 +24,7 @@ export default function RagHarmonyCard({ ragData }) {
         <div className="p-3.5 rounded-xl bg-slate-950/80 border border-slate-800">
           <p className="text-[11px] font-medium text-slate-400 uppercase tracking-wider mb-1">Genre Style</p>
           <p className="text-sm font-bold text-cyan-400 flex items-center space-x-1.5">
-            <Sparkles className="w-4 h-4 text-cyan-400" />
+            <Disc3 className="w-4 h-4 text-cyan-400" />
             <span>{ragData.genre}</span>
           </p>
         </div>

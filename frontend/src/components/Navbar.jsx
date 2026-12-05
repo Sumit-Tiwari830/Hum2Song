@@ -1,45 +1,81 @@
 import React from 'react';
-import { Music, Sparkles, Cpu, Layers } from 'lucide-react';
+import { UserButton } from '@clerk/clerk-react';
+import { Layers, ShieldAlert, Crown, ShieldCheck, Music2 } from 'lucide-react';
+import BrandLogo from './BrandLogo';
 
-export default function Navbar() {
+export default function Navbar({ userProfile, activeView, onChangeView }) {
+  const role = userProfile?.role || 'user';
+  const isAdmin = role === 'admin' || role === 'master_admin';
+
   return (
-    <header className="border-b border-white/10 bg-slate-950/80 backdrop-blur-2xl sticky top-0 z-50">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-18 flex items-center justify-between">
+    <header className="border-b border-white/10 bg-slate-950/85 backdrop-blur-2xl sticky top-0 z-50">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-18 py-3 flex flex-wrap items-center justify-between gap-3">
         
-        {/* Brand & Logo */}
-        <div className="flex items-center space-x-3.5">
-          <div className="relative p-2.5 rounded-xl bg-gradient-to-tr from-cyan-500 via-indigo-500 to-emerald-400 shadow-lg shadow-cyan-500/25">
-            <Music className="w-6 h-6 text-slate-950 stroke-[2.5]" />
-            <span className="absolute -top-1 -right-1 w-3 h-3 rounded-full bg-emerald-400 border-2 border-slate-950 animate-ping"></span>
-          </div>
-          <div>
-            <div className="flex items-center space-x-2.5">
-              <span className="font-extrabold text-xl text-white tracking-tight bg-clip-text text-transparent bg-gradient-to-r from-white via-slate-100 to-slate-300">
-                Hum2Tune Studio
-              </span>
-              <span className="px-2.5 py-0.5 text-[10px] font-bold tracking-widest rounded-full bg-gradient-to-r from-cyan-500/20 to-indigo-500/20 text-cyan-300 border border-cyan-500/30 uppercase">
-                PRO FYP v1.0
-              </span>
+        {/* Custom Hum2Tune Studio Brand Logo */}
+        <BrandLogo size={42} subtitle="Multi-Model Ensemble & Mixing Workstation" />
+
+        {/* Navigation Switcher + Role Badge + Clerk UserButton */}
+        <div className="flex items-center space-x-3">
+          {userProfile && (
+            <div className="flex items-center bg-slate-900/90 p-1 rounded-xl border border-white/10">
+              <button
+                onClick={() => onChangeView('studio')}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center space-x-1.5 transition cursor-pointer ${
+                  activeView === 'studio'
+                    ? 'bg-gradient-to-r from-cyan-500 to-emerald-500 text-slate-950 shadow'
+                    : 'text-slate-300 hover:text-white'
+                }`}
+              >
+                <Layers className="w-3.5 h-3.5" />
+                <span>Music Studio</span>
+              </button>
+
+              {isAdmin && (
+                <button
+                  onClick={() => onChangeView('admin')}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center space-x-1.5 transition cursor-pointer ${
+                    activeView === 'admin'
+                      ? 'bg-gradient-to-r from-amber-400 to-orange-400 text-slate-950 shadow'
+                      : 'text-amber-300 hover:text-amber-200'
+                  }`}
+                >
+                  <ShieldAlert className="w-3.5 h-3.5" />
+                  <span>Admin Console</span>
+                </button>
+              )}
             </div>
-            <p className="text-xs text-slate-400 font-medium">Neural Pitch Extraction & Music Harmony RAG Engine</p>
-          </div>
-        </div>
+          )}
 
-        {/* Live Engine Badges */}
-        <div className="hidden md:flex items-center space-x-3 text-xs font-semibold">
-          <div className="flex items-center space-x-2 px-3.5 py-2 rounded-xl bg-slate-900/90 border border-white/10 text-slate-300 shadow-sm">
-            <Cpu className="w-4 h-4 text-emerald-400" />
-            <span>FastAPI & ChromaDB Vector DB</span>
-          </div>
+          {/* Role Indicator Pill */}
+          {role === 'master_admin' && (
+            <span className="hidden md:inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-xl bg-amber-500/15 text-amber-300 border border-amber-500/35 text-xs font-extrabold">
+              <Crown className="w-3.5 h-3.5" />
+              <span>MASTER ADMIN</span>
+            </span>
+          )}
+          {role === 'admin' && (
+            <span className="hidden md:inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-xl bg-cyan-500/15 text-cyan-300 border border-cyan-500/35 text-xs font-bold">
+              <ShieldCheck className="w-3.5 h-3.5" />
+              <span>ADMIN</span>
+            </span>
+          )}
+          {role === 'user' && (
+            <span className="hidden md:inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/10 text-emerald-300 border border-emerald-500/25 text-xs font-semibold">
+              <Music2 className="w-3.5 h-3.5" />
+              <span>CREATOR</span>
+            </span>
+          )}
 
-          <div className="flex items-center space-x-2 px-3.5 py-2 rounded-xl bg-slate-900/90 border border-white/10 text-slate-300 shadow-sm">
-            <Sparkles className="w-4 h-4 text-cyan-400" />
-            <span>Spotify Basic Pitch & pYIN</span>
-          </div>
-
-          <div className="flex items-center space-x-2 px-3.5 py-2 rounded-xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
-            <span className="w-2 h-2 rounded-full bg-emerald-400"></span>
-            <span className="font-bold tracking-wider">ONLINE</span>
+          {/* Clerk Account Avatar & Sign Out */}
+          <div className="pl-1 flex items-center">
+            <UserButton
+              afterSignOutUrl="/"
+              appearance={{
+                elements: {
+                  avatarBox: 'w-9 h-9 ring-2 ring-cyan-500/40',
+                },
+              }}
+            />
           </div>
         </div>
 

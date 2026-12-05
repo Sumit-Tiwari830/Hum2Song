@@ -6,6 +6,7 @@ and amplitude normalization of human humming audio inputs.
 """
 
 import os
+import subprocess
 import numpy as np
 import scipy.signal
 import soundfile as sf
@@ -49,12 +50,34 @@ class AudioProcessor:
                 num_samples = int(round(len(audio) * float(self.target_sr) / sr))
                 audio = scipy.signal.resample(audio, num_samples)
                 sr = self.target_sr
+            return audio, sr
         except Exception:
-            # Fallback to librosa.load for browser MediaRecorder formats (webm/ogg/opus)
-            audio, sr = librosa.load(file_path, sr=self.target_sr, mono=True)
-            audio = audio.astype(np.float32)
+            pass
 
-        return audio, sr
+        # Robust decoding via ffmpeg for WebM, Opus, MP3, or mislabeled browser WAV files
+        converted_wav = f"{file_path}_converted.wav"
+        try:
+            cmd = [
+                "ffmpeg", "-y", "-i", file_path,
+                "-ar", str(self.target_sr),
+                "-ac", "1",
+                converted_wav
+            ]
+            subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True)
+            audio, sr = sf.read(converted_wav)
+            if audio.ndim > 1:
+                audio = np.mean(audio, axis=1)
+            return audio.astype(np.float32), sr
+        except Exception:
+            # Fallback to librosa.load
+            audio, sr = librosa.load(file_path, sr=self.target_sr, mono=True)
+            return audio.astype(np.float32), sr
+        finally:
+            if os.path.exists(converted_wav):
+                try:
+                    os.remove(converted_wav)
+                except Exception:
+                    pass
 
     def apply_noise_gate(self, audio: np.ndarray, threshold_db: float = -40.0) -> np.ndarray:
         """

@@ -13,11 +13,20 @@ from fastapi.testclient import TestClient
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
 from main import app
+from src.auth import get_current_user
 
 
 class TestFastAPIBackend(unittest.TestCase):
 
     def setUp(self):
+        app.dependency_overrides[get_current_user] = lambda: {
+            "clerk_id": "test_clerk_user",
+            "email": "testuser@example.com",
+            "full_name": "Test User",
+            "role": "user",
+            "is_master": False,
+            "is_active": True,
+        }
         self.client = TestClient(app)
         self.test_dir = os.path.dirname(__file__)
         self.test_audio_path = os.path.join(self.test_dir, "temp_api_hum.wav")
@@ -29,6 +38,7 @@ class TestFastAPIBackend(unittest.TestCase):
         sf.write(self.test_audio_path, audio, sr)
 
     def tearDown(self):
+        app.dependency_overrides.clear()
         if os.path.exists(self.test_audio_path):
             os.remove(self.test_audio_path)
 
